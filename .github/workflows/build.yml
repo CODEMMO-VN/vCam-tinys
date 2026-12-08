@@ -34,16 +34,28 @@ jobs:
           git clone --recursive https://github.com/roothide/theos.git "$THEOS"
 
           mkdir -p "$THEOS/toolchain/linux/iphone"
+          # 1. Base Apple cctools/ld64/lipo/strip/codesign_allocate from sbingner toolchain
+          curl -fL https://github.com/sbingner/llvm-project/releases/latest/download/linux-ios-arm64e-clang-toolchain.tar.lzma -o sbingner.tar.lzma
+          TMP_SB="$(mktemp -d)"
+          tar --lzma -xf sbingner.tar.lzma -C "$TMP_SB"
+          SB_BIN="$(find "$TMP_SB" \( -type f -o -type l \) -name '*ld' -print -quit)"
+          SB_ROOT="$(dirname "$(dirname "$SB_BIN")")"
+          cp -a "$SB_ROOT"/. "$THEOS/toolchain/linux/iphone/"
+          rm -rf sbingner.tar.lzma "$TMP_SB"
+
+          # 2. Overlay modern Clang 15 (Swift 5.8) for iPhoneOS16.5.sdk header compatibility
           curl -fL https://github.com/kabiroberai/swift-toolchain-linux/releases/download/v2.3.0/swift-5.8-ubuntu22.04.tar.xz -o toolchain.tar.xz
           TMP_TC="$(mktemp -d)"
           tar -xf toolchain.tar.xz -C "$TMP_TC"
           CLANG_BIN="$(find "$TMP_TC" \( -type f -o -type l \) -name clang -print -quit)"
           test -n "$CLANG_BIN"
           TC_ROOT="$(dirname "$(dirname "$CLANG_BIN")")"
-          cp -a "$TC_ROOT"/. "$THEOS/toolchain/linux/iphone/"
+          cp -af "$TC_ROOT"/bin/clang* "$THEOS/toolchain/linux/iphone/bin/"
+          cp -af "$TC_ROOT"/lib/clang "$THEOS/toolchain/linux/iphone/lib/" 2>/dev/null || true
+          ln -sf clang "$THEOS/toolchain/linux/iphone/bin/arm64-apple-darwin14-clang"
+          ln -sf clang++ "$THEOS/toolchain/linux/iphone/bin/arm64-apple-darwin14-clang++"
           rm -rf toolchain.tar.xz "$TMP_TC"
-          ls -la "$THEOS/toolchain/linux/iphone/bin/" | head -n 30
-          "$THEOS/toolchain/linux/iphone/bin/clang" --version
+          "$THEOS/toolchain/linux/iphone/bin/arm64-apple-darwin14-clang" --version
 
           rm -rf "$THEOS/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
